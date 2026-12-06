@@ -20,16 +20,18 @@ This checklist distinguishes committed code from features actually built and ver
 - [ ] Multi-tab editor and per-tab unsaved-change handling
 - [ ] Rename/delete project and file UI
 - [ ] Android document-provider import/export
-- [ ] Interactive stdin for input()
+- [x] Interactive stdin bridge for input() (Android runtime verification still required)
 - [ ] Stop/cancel running code and execution timeout
 - [ ] Persistent Python console/REPL
-- [ ] Real package installation strategy for Chaquopy
-- [ ] Installed-package inventory and requirements.txt support
+- [x] Chaquopy build-time pip requirements configuration
+- [ ] Full in-app pip manager (runtime install/update/uninstall; requires a runtime architecture which supports it)
+- [ ] Installed-package inventory and project requirements management
 - [ ] Pyright running on-device and diagnostics mapped to editor ranges
 - [ ] Ruff running on-device and formatter integration
 - [ ] Completion, hover, go-to-definition, references, rename
-- [ ] Debugger and breakpoints
-- [ ] Unit and instrumentation tests
+- [x] Basic line debugger: breakpoints, continue, step, stop, and local-variable snapshots (Android runtime verification still required)
+- [x] Python runner unit tests added to CI (CI result pending)
+- [ ] Android instrumentation tests
 - [ ] Successful Gradle build and APK verification on arm64 Android (CI workflow added; build not yet verified)
 - [ ] Verify x86_64 build if emulator support is retained
 
