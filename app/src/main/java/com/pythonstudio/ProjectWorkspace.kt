@@ -29,6 +29,11 @@ class ProjectWorkspace(context: Context) {
             .sortedBy { it.relativeTo(project).path.lowercase() }.toList()
     }
 
+    fun paths(projectName: String): List<String> {
+        val project = projectDirectory(projectName)
+        return files(projectName).map { it.relativeTo(project).invariantSeparatorsPath }
+    }
+
     fun read(projectName: String, relativePath: String): String {
         val file = resolve(projectName, relativePath)
         require(file.isFile) { "El archivo no existe." }
