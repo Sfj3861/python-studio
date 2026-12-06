@@ -62,7 +62,7 @@ class ProjectWorkspace(context: Context) {
         check(file.delete()) { "No se pudo eliminar el archivo." }
     }
 
-    private fun projectDirectory(name: String): File {
+    fun projectDirectory(name: String): File {
         val project = File(root, validateName(name)).canonicalFile
         val rootPath = root.canonicalPath + File.separator
         require(project.canonicalPath.startsWith(rootPath)) { "Ruta no válida." }
