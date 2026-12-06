@@ -64,7 +64,8 @@ class ProjectWorkspace(context: Context) {
 
     private fun projectDirectory(name: String): File {
         val project = File(root, validateName(name)).canonicalFile
-        require(project.toPath().startsWith(root.canonicalFile.toPath())) { "Ruta no válida." }
+        val rootPath = root.canonicalPath + File.separator
+        require(project.canonicalPath.startsWith(rootPath)) { "Ruta no válida." }
         require(project.isDirectory) { "El proyecto no existe." }
         return project
     }
@@ -73,7 +74,8 @@ class ProjectWorkspace(context: Context) {
         require(relativePath.isNotBlank()) { "La ruta está vacía." }
         val project = projectDirectory(projectName)
         val target = File(project, relativePath).canonicalFile
-        require(target.toPath().startsWith(project.toPath())) { "La ruta sale del proyecto." }
+        val projectPath = project.canonicalPath + File.separator
+        require(target.canonicalPath.startsWith(projectPath)) { "La ruta sale del proyecto." }
         return target
     }
 
