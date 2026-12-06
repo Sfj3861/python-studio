@@ -198,7 +198,7 @@ private fun PythonStudioApp() {
                     Button(onClick = { showNewFile = true }) { Text("+ Archivo") }
                     Button(onClick = { saveFile() }, enabled = isDirty) { Text("Guardar") }
                     Button(
-                        enabled = !isRunning,
+                        enabled = !isRunning && !pipBusy,
                         onClick = {
                             saveFile()
                             scope.launch {
@@ -237,7 +237,7 @@ private fun PythonStudioApp() {
                             }
                         }
                     ) { Text("🐞 Depurar") }
-                    Button(onClick = { showPipManager = true }) { Text("Paquetes") }
+                    Button(onClick = { showPipManager = true }, enabled = !isRunning) { Text("Paquetes") }
                 }
 
                 Text("EDITOR  /  $currentFile", color = Muted, fontSize = 11.sp,
