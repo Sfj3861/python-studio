@@ -1,6 +1,8 @@
 package com.pythonstudio
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -47,7 +49,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chaquo.python.Python
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,9 +94,65 @@ private fun PythonStudioApp() {
     var pausedLine by remember { mutableStateOf(0) }
     var debugVariables by remember { mutableStateOf("") }
     var debugReason by remember { mutableStateOf("") }
-    var inputBridge by remember { mutableStateOf<PythonInputBridge?>(null) }
-    var debuggerBridge by remember { mutableStateOf<PythonDebuggerBridge?>(null) }
+    var pendingInput by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    var pendingDebugCommand by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    var showPipManager by remember { mutableStateOf(false) }
+    var pipPackage by remember { mutableStateOf("") }
+    var pipOutput by remember { mutableStateOf("Gestor pip · runtime CPython 3.14.10") }
+    var pipBusy by remember { mutableStateOf(false) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val scope = rememberCoroutineScope()
+
+    PythonRuntimeCallbacks.inputHandler = { prompt ->
+        val latch = CountDownLatch(1)
+        var answer = ""
+        mainHandler.post {
+            inputPrompt = prompt.ifBlank { "Introduce un valor" }
+            inputValue = ""
+            pendingInput = { value ->
+                answer = value
+                pendingInput = null
+                showInputDialog = false
+                latch.countDown()
+            }
+            showInputDialog = true
+        }
+        latch.await()
+        answer
+    }
+    PythonRuntimeCallbacks.debuggerHandler = { line, variables, reason ->
+        val latch = CountDownLatch(1)
+        var command = "continue"
+        mainHandler.post {
+            pausedLine = line
+            debugVariables = variables
+            debugReason = reason
+            pendingDebugCommand = { value ->
+                command = value
+                pendingDebugCommand = null
+                showDebuggerDialog = false
+                latch.countDown()
+            }
+            showDebuggerDialog = true
+        }
+        latch.await()
+        command
+    }
+
+    fun runPip(action: String, argument: String = "") {
+        scope.launch {
+            pipBusy = true
+            pipOutput = try {
+                withContext(Dispatchers.IO) {
+                    PythonRuntime.ensureInitialized(context, workspace.projectDirectory(projectName))
+                    PythonRuntime.pip(action, argument)
+                }
+            } catch (error: Exception) {
+                "Error de pip: ${error.message}"
+            }
+            pipBusy = false
+        }
+    }
 
     fun refreshFiles() {
         files = workspace.paths(projectName)
@@ -143,68 +201,41 @@ private fun PythonStudioApp() {
                         enabled = !isRunning,
                         onClick = {
                             saveFile()
-                            val bridge = PythonInputBridge { prompt ->
-                                inputPrompt = prompt.ifBlank { "Introduce un valor" }
-                                inputValue = ""
-                                showInputDialog = true
-                            }
-                            inputBridge = bridge
                             scope.launch {
                                 isRunning = true
                                 status = "Ejecutando $currentFile…"
                                 console = try {
                                     withContext(Dispatchers.IO) {
-                                        Python.getInstance().getModule("runner")
-                                            .callAttr("run_code", source, bridge).toString()
+                                        PythonRuntime.ensureInitialized(context, workspace.projectDirectory(projectName))
+                                        PythonRuntime.execute(source)
                                     }.ifBlank { "Programa finalizado sin salida." }
                                 } catch (error: Exception) {
                                     "No se pudo ejecutar Python:\n${error.message}"
                                 }
                                 isRunning = false
-                                inputBridge = null
-                                showInputDialog = false
                                 status = "Ejecución finalizada"
                             }
-                        }
                     ) { Text(if (isRunning) "Ejecutando…" else "▶ Ejecutar") }
                     Button(
                         enabled = !isRunning,
                         onClick = {
                             saveFile()
-                            val input = PythonInputBridge { prompt ->
-                                inputPrompt = prompt.ifBlank { "Introduce un valor" }
-                                inputValue = ""
-                                showInputDialog = true
-                            }
-                            val debugger = PythonDebuggerBridge { line, variables, reason ->
-                                pausedLine = line
-                                debugVariables = variables
-                                debugReason = reason
-                                showDebuggerDialog = true
-                            }
-                            inputBridge = input
-                            debuggerBridge = debugger
                             scope.launch {
                                 isRunning = true
                                 status = "Depurando $currentFile…"
                                 console = try {
                                     withContext(Dispatchers.IO) {
-                                        Python.getInstance().getModule("runner")
-                                            .callAttr("debug_code", source, breakpoints.toList(), debugger, input)
-                                            .toString()
+                                        PythonRuntime.ensureInitialized(context, workspace.projectDirectory(projectName))
+                                        PythonRuntime.debug(source, breakpoints)
                                     }.ifBlank { "Depuración finalizada." }
                                 } catch (error: Exception) {
                                     "Error del depurador:\n${error.message}"
                                 }
                                 isRunning = false
-                                inputBridge = null
-                                debuggerBridge = null
-                                showInputDialog = false
-                                showDebuggerDialog = false
                                 status = "Depuración finalizada"
                             }
-                        }
                     ) { Text("🐞 Depurar") }
+                    Button(onClick = { showPipManager = true }) { Text("Paquetes") }
                 }
 
                 Text("EDITOR  /  $currentFile", color = Muted, fontSize = 11.sp,
@@ -290,7 +321,7 @@ private fun PythonStudioApp() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    inputBridge?.submit(inputValue)
+                    pendingInput?.invoke(inputValue)
                     showInputDialog = false
                     inputValue = ""
                 }) { Text("Enviar") }
@@ -317,19 +348,58 @@ private fun PythonStudioApp() {
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = {
-                        debuggerBridge?.sendCommand("continue")
+                        pendingDebugCommand?.invoke("continue")
                         showDebuggerDialog = false
                     }) { Text("Continuar") }
                     TextButton(onClick = {
-                        debuggerBridge?.sendCommand("step")
+                        pendingDebugCommand?.invoke("step")
                         showDebuggerDialog = false
                     }) { Text("Paso") }
                     TextButton(onClick = {
-                        debuggerBridge?.sendCommand("stop")
+                        pendingDebugCommand?.invoke("stop")
                         showDebuggerDialog = false
                     }) { Text("Detener") }
                 }
             }
+        )
+    }
+
+
+    if (showPipManager) {
+        AlertDialog(
+            onDismissRequest = { showPipManager = false },
+            title = { Text("Gestor de paquetes · pip") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = pipPackage,
+                        onValueChange = { pipPackage = it },
+                        label = { Text("Paquete, versión o ruta requirements.txt") },
+                        singleLine = true,
+                        enabled = !pipBusy
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("install", pipPackage) }) { Text("Instalar") }
+                        TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("upgrade", pipPackage) }) { Text("Actualizar") }
+                        TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("uninstall", pipPackage) }) { Text("Desinstalar") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(enabled = !pipBusy, onClick = { runPip("list") }) { Text("Instalados") }
+                        TextButton(enabled = !pipBusy, onClick = { runPip("check") }) { Text("Comprobar") }
+                        TextButton(enabled = !pipBusy, onClick = { runPip("freeze") }) { Text("Exportar") }
+                    }
+                    TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("requirements", pipPackage) }) {
+                        Text("Instalar requirements")
+                    }
+                    Text(
+                        if (pipBusy) "Procesando pip…" else pipOutput,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        modifier = Modifier.height(190.dp).verticalScroll(rememberScrollState())
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPipManager = false }) { Text("Cerrar") } }
         )
     }
 
