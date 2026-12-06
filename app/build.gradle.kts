@@ -29,6 +29,11 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.13"
+        pip {
+            // Dependencies are resolved for Android during APK build.
+            // This is not a runtime pip installer inside the installed APK.
+            install("-r", "requirements.txt")
+        }
     }
 }
 
