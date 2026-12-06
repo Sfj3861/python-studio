@@ -49,3 +49,7 @@ See [docs/TOOLING.md](docs/TOOLING.md) for the tooling roadmap, package compatib
 ## Pydroid-inspired IDE scope
 
 Python Studio is planned to include a multi-file workspace, integrated console with interactive input, a compatible package manager, and advanced editor tools inspired by Android Python IDEs. These are roadmap items, not completed features yet. See [docs/PYDROID_FEATURES.md](docs/PYDROID_FEATURES.md) for the detailed scope and technical constraints.
+
+## Implementation tracking
+
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for what is implemented, what remains, and what still needs Android-device verification.
