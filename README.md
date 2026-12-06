@@ -1,57 +1,47 @@
 # Python Studio
 
-A native Android Python 3 IDE focused on a professional code editor and an embedded Python runtime.
+A native Android Python IDE built with Kotlin, Jetpack Compose, and the official embedded CPython Android runtime.
 
-## Stack
+## Runtime architecture
 
-- Kotlin
-- Jetpack Compose
-- Chaquopy 17.2
-- Python 3.13
-- Material 3
+- Kotlin + Jetpack Compose UI.
+- CPython 3.14.10, embedded in-process through the official Android `libpython3.14.so` runtime.
+- Supported Android ABIs: `arm64-v8a` and `x86_64`.
+- Runtime files are extracted into the app-private directory on first launch.
+- Python package installations are stored in the writable app-private `site-packages` directory.
+- The runtime uses the Android-compatible Python wheel tags defined by PEP 738.
 
-## Python standard library
+The runtime binaries are downloaded from the official Python.org Android release packages during CI; they are not checked into Git.
 
-Chaquopy packages the Python standard library with the app runtime. No separate pip installation is needed for standard modules such as:
+## Current editor features
 
-- `math`, `random`, `statistics`
-- `datetime`, `time`, `calendar`
-- `json`, `csv`, `re`
-- `os`, `pathlib`, `shutil`, `glob`
-- `collections`, `itertools`, `functools`
-- `sqlite3`, `hashlib`, `base64`
-- `decimal`, `fractions`, `typing`
+- Project creation and switching.
+- Python file explorer, create/open/save.
+- Syntax highlighting and line numbers.
+- Python execution through embedded CPython.
+- Interactive `input()` callback to the Android UI.
+- Basic line debugger with breakpoints, continue, step, stop, and local-variable snapshots.
+- Initial pip panel: install, upgrade, uninstall, list, check, versions, package details, download, requirements install, and freeze output.
 
-Android-specific limitations apply. Chaquopy documents unsupported modules including `tkinter`, `turtle`, `readline`, `curses`, `grp`, `nis`, `spwd`, `crypt`, `dbm.gnu`, and `dbm.ndbm`. See the [Chaquopy documentation](https://chaquo.com/chaquopy/doc/current/android.html#python-standard-library).
+## Package compatibility
 
-## Third-party packages
+The package manager uses the actual Android CPython runtime and pip's platform tags. Packages with compatible Android wheels can be installed after the APK is installed. Desktop-only wheels and packages requiring unavailable native libraries will fail with pip's compatibility error; this is expected and must be shown clearly.
 
-Additional PyPI packages can be bundled into the APK through the Chaquopy `pip` block in `app/build.gradle.kts`. A package must provide a wheel compatible with the selected Python version and Android ABI. Not every desktop Python package is available on Android.
-
-We will add third-party dependencies deliberately, after checking Android and Python 3.13 compatibility, to avoid unnecessary APK size and build failures.
-
-## Project status
-
-Initial project scaffold. Build and device testing are still required.
-
-The current execution bridge captures standard output and errors. Interactive `input()` support, project/file management, and richer editor features are still pending.
+Python's Android support is Tier 3. The standard library has platform-specific omissions, and native extensions need Android-compatible builds. See the [official Python Android guide](https://docs.python.org/3/using/android.html) and [PEP 738](https://peps.python.org/pep-0738/).
 
 ## Build
 
-Open the project in Android Studio, allow Gradle sync, then build the `:app` debug variant.
+GitHub Actions downloads the official CPython Android runtime packages for both supported ABIs, prepares the embedded assets and native libraries, runs Python runner tests, and builds the debug APK.
 
+Open the project in Android Studio after the CI runtime assets have been downloaded, or run the CI workflow. A local Gradle build requires these directories under `app/build`:
 
-## Professional tooling
+- `python-prefixes/arm64-v8a/prefix`
+- `python-prefixes/x86_64/prefix`
+- `python-wheels/pip.whl`
+- `python-packages/certifi`
 
-The project includes a Pyright configuration targeting Python 3.13 on Android and a development-time Pyright dependency. This currently supports desktop-side checks; Pyright has **not yet been integrated into the Android app** because its Node.js runtime needs a separately tested Android integration.
-
-See [docs/TOOLING.md](docs/TOOLING.md) for the tooling roadmap, package compatibility policy, and implementation status.
-## Pydroid-inspired IDE scope
-
-Python Studio is planned to include a multi-file workspace, integrated console with interactive input, a compatible package manager, and advanced editor tools inspired by Android Python IDEs. These are roadmap items, not completed features yet. See [docs/PYDROID_FEATURES.md](docs/PYDROID_FEATURES.md) for the detailed scope and technical constraints.
+The app is not considered device-verified until the APK is installed and tested on physical Android hardware.
 
 ## Implementation tracking
 
-See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for what is implemented, what remains, and what still needs Android-device verification.
-
-Android debug APK builds are configured in GitHub Actions (`Android CI`).
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md), [docs/PIP_MANAGER.md](docs/PIP_MANAGER.md), and [docs/TOOLING.md](docs/TOOLING.md).
