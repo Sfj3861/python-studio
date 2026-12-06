@@ -84,6 +84,16 @@ private fun PythonStudioApp() {
     var newFilePath by remember { mutableStateOf("") }
     var newProjectName by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Listo") }
+    var breakpoints by remember { mutableStateOf(setOf<Int>()) }
+    var showInputDialog by remember { mutableStateOf(false) }
+    var inputPrompt by remember { mutableStateOf("Introduce un valor") }
+    var inputValue by remember { mutableStateOf("") }
+    var showDebuggerDialog by remember { mutableStateOf(false) }
+    var pausedLine by remember { mutableStateOf(0) }
+    var debugVariables by remember { mutableStateOf("") }
+    var debugReason by remember { mutableStateOf("") }
+    var inputBridge by remember { mutableStateOf<PythonInputBridge?>(null) }
+    var debuggerBridge by remember { mutableStateOf<PythonDebuggerBridge?>(null) }
     val scope = rememberCoroutineScope()
 
     fun refreshFiles() {
@@ -133,22 +143,68 @@ private fun PythonStudioApp() {
                         enabled = !isRunning,
                         onClick = {
                             saveFile()
+                            val bridge = PythonInputBridge { prompt ->
+                                inputPrompt = prompt.ifBlank { "Introduce un valor" }
+                                inputValue = ""
+                                showInputDialog = true
+                            }
+                            inputBridge = bridge
                             scope.launch {
                                 isRunning = true
                                 status = "Ejecutando $currentFile…"
                                 console = try {
                                     withContext(Dispatchers.IO) {
                                         Python.getInstance().getModule("runner")
-                                            .callAttr("run_code", source).toString()
+                                            .callAttr("run_code", source, bridge).toString()
                                     }.ifBlank { "Programa finalizado sin salida." }
                                 } catch (error: Exception) {
                                     "No se pudo ejecutar Python:\n${error.message}"
                                 }
                                 isRunning = false
+                                inputBridge = null
+                                showInputDialog = false
                                 status = "Ejecución finalizada"
                             }
                         }
                     ) { Text(if (isRunning) "Ejecutando…" else "▶ Ejecutar") }
+                    Button(
+                        enabled = !isRunning,
+                        onClick = {
+                            saveFile()
+                            val input = PythonInputBridge { prompt ->
+                                inputPrompt = prompt.ifBlank { "Introduce un valor" }
+                                inputValue = ""
+                                showInputDialog = true
+                            }
+                            val debugger = PythonDebuggerBridge { line, variables, reason ->
+                                pausedLine = line
+                                debugVariables = variables
+                                debugReason = reason
+                                showDebuggerDialog = true
+                            }
+                            inputBridge = input
+                            debuggerBridge = debugger
+                            scope.launch {
+                                isRunning = true
+                                status = "Depurando $currentFile…"
+                                console = try {
+                                    withContext(Dispatchers.IO) {
+                                        Python.getInstance().getModule("runner")
+                                            .callAttr("debug_code", source, breakpoints.toList(), debugger, input)
+                                            .toString()
+                                    }.ifBlank { "Depuración finalizada." }
+                                } catch (error: Exception) {
+                                    "Error del depurador:\n${error.message}"
+                                }
+                                isRunning = false
+                                inputBridge = null
+                                debuggerBridge = null
+                                showInputDialog = false
+                                showDebuggerDialog = false
+                                status = "Depuración finalizada"
+                            }
+                        }
+                    ) { Text("🐞 Depurar") }
                 }
 
                 Text("EDITOR  /  $currentFile", color = Muted, fontSize = 11.sp,
@@ -167,8 +223,25 @@ private fun PythonStudioApp() {
                             horizontalAlignment = Alignment.End
                         ) {
                             repeat(lineCount) { index ->
-                                Text((index + 1).toString(), color = Color(0xFF586579),
-                                    fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp)
+                                val lineNumber = index + 1
+                                TextButton(
+                                    onClick = {
+                                        breakpoints = if (lineNumber in breakpoints) {
+                                            breakpoints - lineNumber
+                                        } else {
+                                            breakpoints + lineNumber
+                                        }
+                                    },
+                                    modifier = Modifier.height(22.dp)
+                                ) {
+                                    Text(
+                                        (if (lineNumber in breakpoints) "●" else " ") + lineNumber,
+                                        color = if (lineNumber in breakpoints) Color(0xFFFF7777) else Color(0xFF586579),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 12.sp,
+                                        lineHeight = 22.sp
+                                    )
+                                }
                             }
                         }
                         BasicTextField(
@@ -198,6 +271,66 @@ private fun PythonStudioApp() {
                     modifier = Modifier.padding(top = 6.dp))
             }
         }
+    }
+
+    if (showInputDialog) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Entrada de Python") },
+            text = {
+                Column {
+                    Text(inputPrompt)
+                    OutlinedTextField(
+                        value = inputValue,
+                        onValueChange = { inputValue = it },
+                        label = { Text("Tu respuesta") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    inputBridge?.submit(inputValue)
+                    showInputDialog = false
+                    inputValue = ""
+                }) { Text("Enviar") }
+            }
+        )
+    }
+
+    if (showDebuggerDialog) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Depurador · línea $pausedLine") },
+            text = {
+                Column {
+                    Text(debugReason, color = Color(0xFFFFC56E))
+                    Text("Variables locales", modifier = Modifier.padding(top = 8.dp))
+                    Text(
+                        debugVariables,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        modifier = Modifier.height(180.dp).verticalScroll(rememberScrollState())
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        debuggerBridge?.sendCommand("continue")
+                        showDebuggerDialog = false
+                    }) { Text("Continuar") }
+                    TextButton(onClick = {
+                        debuggerBridge?.sendCommand("step")
+                        showDebuggerDialog = false
+                    }) { Text("Paso") }
+                    TextButton(onClick = {
+                        debuggerBridge?.sendCommand("stop")
+                        showDebuggerDialog = false
+                    }) { Text("Detener") }
+                }
+            }
+        )
     }
 
     if (showFiles) {
