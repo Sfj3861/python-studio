@@ -77,7 +77,7 @@ private fun PythonStudioApp() {
     var files by remember { mutableStateOf(workspace.paths(projectName)) }
     var source by remember { mutableStateOf(workspace.read(projectName, currentFile)) }
     var isDirty by remember { mutableStateOf(false) }
-    var console by remember { mutableStateOf("Python Studio · Python 3.13 preparado") }
+    var console by remember { mutableStateOf("Python Studio · CPython 3.14.10") }
     var isRunning by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
     var showProjects by remember { mutableStateOf(false) }
@@ -387,6 +387,11 @@ private fun PythonStudioApp() {
                         TextButton(enabled = !pipBusy, onClick = { runPip("list") }) { Text("Instalados") }
                         TextButton(enabled = !pipBusy, onClick = { runPip("check") }) { Text("Comprobar") }
                         TextButton(enabled = !pipBusy, onClick = { runPip("freeze") }) { Text("Exportar") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("versions", pipPackage) }) { Text("Versiones") }
+                        TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("details", pipPackage) }) { Text("Detalles") }
+                        TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("download", pipPackage) }) { Text("Descargar") }
                     }
                     TextButton(enabled = !pipBusy && pipPackage.isNotBlank(), onClick = { runPip("requirements", pipPackage) }) {
                         Text("Instalar requirements")
