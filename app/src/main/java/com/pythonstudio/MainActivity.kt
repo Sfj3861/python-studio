@@ -215,6 +215,7 @@ private fun PythonStudioApp() {
                                 isRunning = false
                                 status = "Ejecución finalizada"
                             }
+                        }
                     ) { Text(if (isRunning) "Ejecutando…" else "▶ Ejecutar") }
                     Button(
                         enabled = !isRunning,
@@ -234,6 +235,7 @@ private fun PythonStudioApp() {
                                 isRunning = false
                                 status = "Depuración finalizada"
                             }
+                        }
                     ) { Text("🐞 Depurar") }
                     Button(onClick = { showPipManager = true }) { Text("Paquetes") }
                 }
