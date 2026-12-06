@@ -31,17 +31,28 @@ jobs:
       - name: Test Python runner
         run: python -m unittest discover -s tests -v
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure preinstalled Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/cmdline-tools/16.0/bin" >> "$GITHUB_PATH"
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.3.13750724" \
+            "cmake;3.22.1"
 
       - name: Download official CPython Android runtimes
         run: |
           set -euo pipefail
-          mkdir -p app/build/python-prefixes/arm64-v8a app/build/python-prefixes/x86_64 app/build/python-wheels
+          mkdir -p app/build/python-prefixes/arm64-v8a app/build/python-prefixes/x86_64 app/build/python-wheels app/build/python-packages
           curl --fail --location --retry 3 https://www.python.org/ftp/python/3.14.10/python-3.14.10-aarch64-linux-android.tar.gz -o /tmp/cpython-arm64.tar.gz
           curl --fail --location --retry 3 https://www.python.org/ftp/python/3.14.10/python-3.14.10-x86_64-linux-android.tar.gz -o /tmp/cpython-x86_64.tar.gz
           tar -xzf /tmp/cpython-arm64.tar.gz -C app/build/python-prefixes/arm64-v8a
@@ -50,6 +61,7 @@ jobs:
           test -f app/build/python-prefixes/x86_64/prefix/lib/libpython3.14.so
           python -m pip download --only-binary=:all: --no-deps --dest app/build/python-wheels pip
           cp app/build/python-wheels/pip-*.whl app/build/python-wheels/pip.whl
+          python -m pip install --only-binary=:all: --no-deps --target app/build/python-packages certifi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
