@@ -21,9 +21,11 @@ object PythonRuntime {
 
         val home = File(app.filesDir, "python-runtime")
         val stdlib = File(home, "lib/python3.14/os.py")
-        if (!stdlib.isFile) {
+        val marker = File(home, ".runtime-version")
+        if (!stdlib.isFile || !marker.isFile || marker.readText().trim() != VERSION) {
             if (home.exists()) home.deleteRecursively()
             copyAssetTree(app, "python-runtime/$abi", home)
+            marker.writeText(VERSION)
         }
 
         val sitePackages = File(home, "lib/python3.14/site-packages")
