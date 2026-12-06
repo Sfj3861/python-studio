@@ -32,7 +32,6 @@ def _execute(source, input_provider=None, breakpoints=None, debugger=None):
     namespace = {"__name__": "__main__"}
     previous_input = builtins.input
     previous_trace = sys.gettrace()
-    stop_requested = False
     step_requested = False
     breakpoint_lines = set(breakpoints or [])
 
@@ -45,7 +44,7 @@ def _execute(source, input_provider=None, breakpoints=None, debugger=None):
         return input_provider.readLine(str(prompt))
 
     def trace(frame, event, arg):
-        nonlocal stop_requested, step_requested
+        nonlocal step_requested
         if event != "line" or frame.f_code.co_filename != "<editor>":
             return trace
 
@@ -55,7 +54,6 @@ def _execute(source, input_provider=None, breakpoints=None, debugger=None):
             reason = "Punto de interrupción" if line in breakpoint_lines else "Paso"
             command = str(debugger.pause(line, _format_locals(frame), reason))
             if command == "stop":
-                stop_requested = True
                 raise KeyboardInterrupt("Ejecución detenida desde el depurador.")
             step_requested = command == "step"
         return trace
