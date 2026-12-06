@@ -1,30 +1,50 @@
-# Pip manager: runtime limitation and implementation path
+# Embedded pip manager
 
-## What is now configured
+## Runtime
 
-The Android app's Chaquopy build reads `app/requirements.txt` through the documented Gradle `pip` block. This is a real pip dependency installation step during APK compilation. Packages are bundled into the APK.
+Python Studio now uses the official CPython 3.14.10 Android embeddable runtime instead of Chaquopy. The runtime is loaded in-process through JNI and stores its writable environment under the app-private files directory.
 
-## Why this is not an in-app pip installer
+The build packages:
+- The Android CPython standard library and native shared libraries for `arm64-v8a` and `x86_64`.
+- The pip wheel, placed on the embedded interpreter's import path.
+- The certifi CA bundle, used for HTTPS requests to package indexes.
 
-Chaquopy resolves and installs packages during the Gradle build. Its Python runtime does not provide a general-purpose, Pydroid-style package installer which can fetch and install arbitrary PyPI packages after the APK has been installed. In addition, Android packages with native extensions must have wheels built for the correct Python version and Android ABI. A desktop wheel is not interchangeable.
+The app-private `lib/python3.14/site-packages` directory is writable. Pip therefore installs packages into the same environment that the embedded interpreter imports from.
 
-Therefore, the current architecture cannot truthfully offer a complete dynamic `pip install` UI. A UI which only edits a requirements file and claims that packages have been installed would be misleading.
+## UI operations
 
-## Requirements for a genuinely complete in-app package manager
+The initial package panel exposes:
+- Install a package or version specifier.
+- Upgrade a package.
+- Uninstall a package.
+- List installed packages.
+- Check dependency consistency.
+- Show available versions for a named package.
+- Show package metadata.
+- Download a package.
+- Install a project `requirements.txt`.
+- Display a `pip freeze` export.
 
-A runtime package manager requires a different or extended Python runtime architecture which has:
-- A supported runtime package installation mechanism.
-- Wheel compatibility checks for Python 3.13 and Android ABI.
-- Dependency resolution and version constraints.
-- Download, integrity verification, installation, uninstall, and rollback.
-- App-private site-packages and import-path management.
-- Clear handling of packages requiring native Android builds.
-- Offline cache and requirements lock/export.
+These operations call pip inside the embedded CPython interpreter; they are not simulated Gradle edits.
 
-The runtime must be validated on real Android hardware before the UI advertises install/uninstall as working.
+## Compatibility
 
-## Current status
+Android is a distinct Python platform. Pip must select Android wheels compatible with the runtime's Python version, Android API level, and ABI. Desktop Linux, Windows, or macOS wheels are not compatible.
 
-- Build-time pip dependency support: configured.
-- Runtime search/install/update/uninstall of PyPI packages: not implemented.
-- Do not describe the current build-time requirements file as a complete in-app pip manager.
+Pure-Python packages generally have the widest support. Native extensions require Android-specific wheels or a supported build path. Pip errors such as “No matching distribution found” are valid compatibility results, not a reason to bypass wheel checks.
+
+Official references:
+- [Python on Android](https://docs.python.org/3/using/android.html)
+- [PEP 738: Android platform support](https://peps.python.org/pep-0738/)
+- [Python Android releases](https://www.python.org/downloads/android/)
+
+## Remaining work
+
+- Add keyword package search and a searchable PyPI result list.
+- Add an installed-package inventory with individual package actions.
+- Save/export `pip freeze` directly to the project requirements file.
+- Add offline wheel caching and rollback for failed upgrades.
+- Verify pip TLS and actual package installation on a physical arm64 Android device.
+- Verify native extension loading for packages with Android wheels.
+
+The UI and JNI bridge are committed, but the in-app manager must not be called device-verified until those tests pass.
