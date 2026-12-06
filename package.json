@@ -1,0 +1,11 @@
+{
+  "name": "python-studio-tooling",
+  "private": true,
+  "description": "Development-time static analysis tools for Python Studio",
+  "scripts": {
+    "typecheck": "pyright"
+  },
+  "devDependencies": {
+    "pyright": "^1.1.414"
+  }
+}
