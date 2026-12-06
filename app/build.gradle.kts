@@ -17,6 +17,9 @@ val preparePythonRuntimeAssets by tasks.registering(Sync::class) {
         from(file("src/main/python")) {
             into("python-runtime/$abi/lib/python3.14/site-packages")
         }
+        from(file("$buildDir/python-packages")) {
+            into("python-runtime/$abi/lib/python3.14/site-packages")
+        }
         from(fileTree("$buildDir/python-wheels") { include("pip.whl") }) {
             into("python-runtime/$abi/bootstrap")
         }
