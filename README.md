@@ -53,3 +53,5 @@ Python Studio is planned to include a multi-file workspace, integrated console w
 ## Implementation tracking
 
 See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for what is implemented, what remains, and what still needs Android-device verification.
+
+Android debug APK builds are configured in GitHub Actions (`Android CI`).
