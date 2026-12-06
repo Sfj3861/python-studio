@@ -46,3 +46,6 @@ Open the project in Android Studio, allow Gradle sync, then build the `:app` deb
 The project includes a Pyright configuration targeting Python 3.13 on Android and a development-time Pyright dependency. This currently supports desktop-side checks; Pyright has **not yet been integrated into the Android app** because its Node.js runtime needs a separately tested Android integration.
 
 See [docs/TOOLING.md](docs/TOOLING.md) for the tooling roadmap, package compatibility policy, and implementation status.
+## Pydroid-inspired IDE scope
+
+Python Studio is planned to include a multi-file workspace, integrated console with interactive input, a compatible package manager, and advanced editor tools inspired by Android Python IDEs. These are roadmap items, not completed features yet. See [docs/PYDROID_FEATURES.md](docs/PYDROID_FEATURES.md) for the detailed scope and technical constraints.
