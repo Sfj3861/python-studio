@@ -86,6 +86,14 @@ def debug_code(source, breakpoints):
 
 
 def pip_action(action, argument=""):
+    import os
+    try:
+        import certifi
+        os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+        os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
+    except ImportError:
+        pass
+
     from pip._internal.cli.main import main
     commands = {
         "install": ["install", "--disable-pip-version-check", argument],
@@ -94,6 +102,9 @@ def pip_action(action, argument=""):
         "list": ["list", "--disable-pip-version-check"],
         "freeze": ["freeze"],
         "check": ["check"],
+        "versions": ["index", "versions", argument],
+        "details": ["show", argument],
+        "download": ["download", argument],
         "requirements": ["install", "--disable-pip-version-check", "-r", argument],
     }
     if action not in commands:
