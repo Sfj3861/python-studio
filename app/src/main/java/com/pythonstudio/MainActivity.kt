@@ -17,10 +17,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,14 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chaquo.python.Python
@@ -60,160 +62,240 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun PythonStudioApp() {
-    var source by remember {
-        mutableStateOf(
-            """nombre = "Marc"
-print("Hola", nombre)
-
-for numero in range(1, 6):
-    print(numero)
-"""
-        )
+    val context = LocalContext.current.applicationContext
+    val workspace = remember { ProjectWorkspace(context) }
+    var projectName by remember {
+        mutableStateOf(workspace.projects().firstOrNull()?.name ?: workspace.createProject("MiProyecto").name)
     }
-    var console by remember { mutableStateOf("Python Studio · Runtime preparado") }
+    var currentFile by remember { mutableStateOf("main.py") }
+    var files by remember { mutableStateOf(workspace.paths(projectName)) }
+    var source by remember { mutableStateOf(workspace.read(projectName, currentFile)) }
+    var isDirty by remember { mutableStateOf(false) }
+    var console by remember { mutableStateOf("Python Studio · Python 3.13 preparado") }
     var isRunning by remember { mutableStateOf(false) }
+    var showFiles by remember { mutableStateOf(false) }
+    var showProjects by remember { mutableStateOf(false) }
+    var showNewFile by remember { mutableStateOf(false) }
+    var showNewProject by remember { mutableStateOf(false) }
+    var newFilePath by remember { mutableStateOf("") }
+    var newProjectName by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Listo") }
     val scope = rememberCoroutineScope()
 
+    fun refreshFiles() {
+        files = workspace.paths(projectName)
+    }
+
+    fun saveFile() {
+        workspace.write(projectName, currentFile, source)
+        isDirty = false
+        status = "Guardado: $currentFile"
+        refreshFiles()
+    }
+
+    fun openFile(path: String) {
+        if (isDirty) saveFile()
+        source = workspace.read(projectName, path)
+        currentFile = path
+        isDirty = false
+        showFiles = false
+        status = "Abierto: $path"
+    }
+
     MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF080D17)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(12.dp)
-            ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF080D17)) {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
-                        Text(
-                            "Python Studio",
-                            color = EditorForeground,
-                            fontSize = 23.sp
-                        )
-                        Text(
-                            "Python 3.13  ·  main.py",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Python Studio", color = EditorForeground, fontSize = 23.sp)
+                        Text("$projectName  ·  $currentFile" + if (isDirty) "  •" else "",
+                            color = Muted, fontSize = 12.sp)
                     }
+                    Button(onClick = { showProjects = true }) { Text("Proyecto") }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Button(onClick = { showFiles = true }) { Text("Archivos") }
+                    Button(onClick = { showNewFile = true }) { Text("+ Archivo") }
+                    Button(onClick = { saveFile() }, enabled = isDirty) { Text("Guardar") }
                     Button(
                         enabled = !isRunning,
                         onClick = {
+                            saveFile()
                             scope.launch {
                                 isRunning = true
+                                status = "Ejecutando $currentFile…"
                                 console = try {
                                     withContext(Dispatchers.IO) {
-                                        Python.getInstance()
-                                            .getModule("runner")
-                                            .callAttr("run_code", source)
-                                            .toString()
+                                        Python.getInstance().getModule("runner")
+                                            .callAttr("run_code", source).toString()
                                     }.ifBlank { "Programa finalizado sin salida." }
                                 } catch (error: Exception) {
                                     "No se pudo ejecutar Python:\n${error.message}"
                                 }
                                 isRunning = false
+                                status = "Ejecución finalizada"
                             }
                         }
-                    ) {
-                        Text(if (isRunning) "Ejecutando…" else "▶ Ejecutar")
-                    }
+                    ) { Text(if (isRunning) "Ejecutando…" else "▶ Ejecutar") }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    "EDITOR  /  main.py",
-                    color = Muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
+                Text("EDITOR  /  $currentFile", color = Muted, fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
 
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     color = EditorBackground,
                     shape = MaterialTheme.shapes.medium
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(vertical = 12.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxSize().padding(vertical = 12.dp)) {
                         val lineCount = source.count { it == '\n' } + 1
                         Column(
-                            modifier = Modifier
-                                .width(42.dp)
-                                .verticalScroll(rememberScrollState())
+                            modifier = Modifier.width(42.dp).verticalScroll(rememberScrollState())
                                 .padding(end = 8.dp),
                             horizontalAlignment = Alignment.End
                         ) {
                             repeat(lineCount) { index ->
-                                Text(
-                                    text = (index + 1).toString(),
-                                    color = Color(0xFF586579),
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 14.sp,
-                                    lineHeight = 22.sp
-                                )
+                                Text((index + 1).toString(), color = Color(0xFF586579),
+                                    fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp)
                             }
                         }
-
                         BasicTextField(
                             value = source,
-                            onValueChange = { source = it },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxSize()
+                            onValueChange = { source = it; isDirty = true; status = "Modificado" },
+                            modifier = Modifier.weight(1f).fillMaxSize()
                                 .horizontalScroll(rememberScrollState())
-                                .verticalScroll(rememberScrollState())
-                                .padding(end = 12.dp),
-                            textStyle = TextStyle(
-                                color = EditorForeground,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 14.sp,
-                                lineHeight = 22.sp
-                            ),
+                                .verticalScroll(rememberScrollState()).padding(end = 12.dp),
+                            textStyle = TextStyle(color = EditorForeground,
+                                fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp),
                             visualTransformation = PythonSyntaxHighlight
                         )
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    "CONSOLA",
-                    color = Muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
-
+                Text("CONSOLA", color = Muted, fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    color = PanelBackground,
-                    shape = MaterialTheme.shapes.medium
+                    modifier = Modifier.fillMaxWidth().height(170.dp),
+                    color = PanelBackground, shape = MaterialTheme.shapes.medium
                 ) {
-                    Text(
-                        text = console,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp),
-                        color = Color(0xFF9FE6B8),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        lineHeight = 19.sp
-                    )
+                    Text(console, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(12.dp), color = Color(0xFF9FE6B8),
+                        fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 19.sp)
                 }
+                Text(status, color = Muted, fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 6.dp))
             }
         }
+    }
+
+    if (showFiles) {
+        AlertDialog(
+            onDismissRequest = { showFiles = false },
+            title = { Text("Archivos de $projectName") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    files.forEach { path ->
+                        TextButton(onClick = { openFile(path) }) {
+                            Text(if (path == currentFile) "●  $path" else "   $path")
+                        }
+                    }
+                    if (files.isEmpty()) Text("Este proyecto todavía no tiene archivos Python.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { showFiles = false }) { Text("Cerrar") } }
+        )
+    }
+
+    if (showNewFile) {
+        AlertDialog(
+            onDismissRequest = { showNewFile = false },
+            title = { Text("Crear archivo Python") },
+            text = {
+                OutlinedTextField(value = newFilePath, onValueChange = { newFilePath = it },
+                    label = { Text("Ruta, por ejemplo utils.py") }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        val path = if (newFilePath.endsWith(".py")) newFilePath else "$newFilePath.py"
+                        workspace.createPythonFile(projectName, path)
+                        refreshFiles()
+                        openFile(path)
+                        newFilePath = ""
+                        showNewFile = false
+                    } catch (error: Exception) {
+                        status = error.message ?: "No se pudo crear el archivo."
+                    }
+                }) { Text("Crear") }
+            },
+            dismissButton = { TextButton(onClick = { showNewFile = false }) { Text("Cancelar") } }
+        )
+    }
+
+    if (showProjects) {
+        AlertDialog(
+            onDismissRequest = { showProjects = false },
+            title = { Text("Proyectos") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    workspace.projects().forEach { project ->
+                        TextButton(onClick = {
+                            if (isDirty) saveFile()
+                            projectName = project.name
+                            val projectFiles = workspace.paths(project.name)
+                            if ("main.py" !in projectFiles) workspace.createPythonFile(project.name, "main.py")
+                            files = workspace.paths(project.name)
+                            currentFile = "main.py"
+                            source = workspace.read(project.name, currentFile)
+                            isDirty = false
+                            showProjects = false
+                            status = "Proyecto: ${project.name}"
+                        }) { Text(project.name) }
+                    }
+                    TextButton(onClick = { showProjects = false; showNewProject = true }) {
+                        Text("+ Nuevo proyecto")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showProjects = false }) { Text("Cerrar") } }
+        )
+    }
+
+    if (showNewProject) {
+        AlertDialog(
+            onDismissRequest = { showNewProject = false },
+            title = { Text("Nuevo proyecto") },
+            text = {
+                OutlinedTextField(value = newProjectName, onValueChange = { newProjectName = it },
+                    label = { Text("Nombre del proyecto") }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        val project = workspace.createProject(newProjectName)
+                        projectName = project.name
+                        currentFile = "main.py"
+                        source = workspace.read(projectName, currentFile)
+                        files = workspace.paths(projectName)
+                        isDirty = false
+                        newProjectName = ""
+                        showNewProject = false
+                        status = "Proyecto creado"
+                    } catch (error: Exception) {
+                        status = error.message ?: "No se pudo crear el proyecto."
+                    }
+                }) { Text("Crear") }
+            },
+            dismissButton = { TextButton(onClick = { showNewProject = false }) { Text("Cancelar") } }
+        )
     }
 }
 
