@@ -1,0 +1,5 @@
+# Python Studio bundled runtime dependencies
+# Chaquopy installs these while building the APK.
+# Only add packages with Android-compatible wheels for Python 3.13.
+# Example:
+# requests==2.32.5
