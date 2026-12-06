@@ -3,7 +3,6 @@ package com.pythonstudio
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 
 /**
  * Bridges Python input() requests to a Compose UI.
