@@ -11,13 +11,14 @@ This checklist distinguishes committed code from features actually built and ver
 - [x] Pyright configuration for desktop development checks
 - [x] Pydroid-inspired feature specification
 - [x] App-private project workspace service
+- [x] Project picker and project creation UI
+- [x] Python file explorer, file creation, open, and save UI
 - [x] Python package compatibility catalogue (informational only)
 
 ## Still required
 
-- [ ] Integrate project workspace into the UI
-- [ ] Multi-tab editor and unsaved-change handling
-- [ ] Create/rename/delete project and file UI
+- [ ] Multi-tab editor and per-tab unsaved-change handling
+- [ ] Rename/delete project and file UI
 - [ ] Android document-provider import/export
 - [ ] Interactive stdin for input()
 - [ ] Stop/cancel running code and execution timeout
@@ -29,7 +30,7 @@ This checklist distinguishes committed code from features actually built and ver
 - [ ] Completion, hover, go-to-definition, references, rename
 - [ ] Debugger and breakpoints
 - [ ] Unit and instrumentation tests
-- [ ] Successful Gradle build and APK verification on arm64 Android
+- [ ] Successful Gradle build and APK verification on arm64 Android (CI workflow added; build not yet verified)
 - [ ] Verify x86_64 build if emulator support is retained
 
 ## Important constraints
