@@ -1,0 +1,3 @@
+# Python Studio project dependencies
+# Chaquopy resolves these during APK build, not dynamically at app runtime.
+# Add only packages with wheels compatible with Python 3.13 and Android ABI.
