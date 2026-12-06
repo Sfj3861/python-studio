@@ -6,15 +6,36 @@ A native Android Python 3 IDE focused on a professional code editor and an embed
 
 - Kotlin
 - Jetpack Compose
-- Chaquopy / Python 3.13
+- Chaquopy 17.2
+- Python 3.13
 - Material 3
+
+## Python standard library
+
+Chaquopy packages the Python standard library with the app runtime. No separate pip installation is needed for standard modules such as:
+
+- `math`, `random`, `statistics`
+- `datetime`, `time`, `calendar`
+- `json`, `csv`, `re`
+- `os`, `pathlib`, `shutil`, `glob`
+- `collections`, `itertools`, `functools`
+- `sqlite3`, `hashlib`, `base64`
+- `decimal`, `fractions`, `typing`
+
+Android-specific limitations apply. Chaquopy documents unsupported modules including `tkinter`, `turtle`, `readline`, `curses`, `grp`, `nis`, `spwd`, `crypt`, `dbm.gnu`, and `dbm.ndbm`. See the [Chaquopy documentation](https://chaquo.com/chaquopy/doc/current/android.html#python-standard-library).
+
+## Third-party packages
+
+Additional PyPI packages can be bundled into the APK through the Chaquopy `pip` block in `app/build.gradle.kts`. A package must provide a wheel compatible with the selected Python version and Android ABI. Not every desktop Python package is available on Android.
+
+We will add third-party dependencies deliberately, after checking Android and Python 3.13 compatibility, to avoid unnecessary APK size and build failures.
 
 ## Project status
 
 Initial project scaffold. Build and device testing are still required.
 
+The current execution bridge captures standard output and errors. Interactive `input()` support, project/file management, and richer editor features are still pending.
+
 ## Build
 
 Open the project in Android Studio, allow Gradle sync, then build the `:app` debug variant.
-
-The first milestone is a working editor and embedded Python execution. Interactive stdin, project/file management, and richer editor features will be added in later milestones.
